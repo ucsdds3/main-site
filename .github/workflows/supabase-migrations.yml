@@ -84,8 +84,15 @@ jobs:
           create table public."Members" (
             id bigint generated always as identity primary key,
             email text,
+            full_name text,
             admin_level text,
-            deleted boolean default false
+            deleted boolean default false,
+            teams jsonb,
+            github_link text,
+            resume_link text,
+            linkedin_link text,
+            other_link text,
+            profile_picture text
           );
 
           -- Events + Attendance exist on Membership but are not in versioned ups.
@@ -119,12 +126,15 @@ jobs:
       - name: Smoke-test revert script
         run: |
           # Revert newest first so helpers (e.g. is_executive) still exist for dependent RLS.
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/revert/20261202063712_application_forms_schema.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/revert/20260926210000_applications_team_key.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/revert/20260926200000_applications.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/revert/20260926013000_fundraising_meter.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/revert/20260923120000_sprint_task_due_date.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/revert/20260923013000_sprint_hours_and_membership.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/revert/20260923000000_sprint_task_reviews.sql
+          # TeamMember policies call is_executive(); drop them before that function goes away.
+          psql -v ON_ERROR_STOP=1 -c 'drop policy if exists "TeamMember: board select" on public."TeamMember"; drop policy if exists "TeamMember: exec insert" on public."TeamMember"; drop policy if exists "TeamMember: exec update" on public."TeamMember"; drop policy if exists "TeamMember: exec delete" on public."TeamMember";'
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/revert/20260907220000_create_sprints.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20260907220000_create_sprints.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20260923000000_sprint_task_reviews.sql
