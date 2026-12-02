@@ -223,11 +223,13 @@ export async function uploadShopImage(file: File): Promise<ImageUploadResult> {
     return { status: "invalid_file", message: "The image is too large. The limit is 5 MB." };
   }
   try {
-    // A random name means two uploads can never overwrite each other.
+    // A random name means two uploads can never overwrite each other. Because a file at a
+    // given path never changes, browsers may keep it for a year (cacheControl, in seconds),
+    // which saves Supabase egress: a new photo always gets a new path, so nobody sees an old one.
     const path = `items/${crypto.randomUUID()}.${ext}`;
     const { error } = await supabase.storage
       .from(SHOP_IMAGES_BUCKET)
-      .upload(path, file, { contentType: file.type, upsert: false });
+      .upload(path, file, { contentType: file.type, upsert: false, cacheControl: "31536000" });
     if (error) return { status: "request_failed", message: error.message };
     return { status: "ok", path };
   } catch (err) {
