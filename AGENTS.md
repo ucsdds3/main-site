@@ -286,7 +286,7 @@ This repo is the **anon-key frontend** plus Edge Functions and **versioned Postg
 
 **Revert:** restore from the Action backup artifact, or run the revert SQL then `supabase migration repair --status reverted <version>`.
 
-**GitHub secrets** (for dry-run + apply): `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_ID`, `SUPABASE_DB_PASSWORD`, optional `SUPABASE_DB_URL` (faster dumps). Optional environment: `supabase-prod`.
+**GitHub secrets** (for dry-run + apply): set on environment **`supabase-prod`** only — `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_ID`, `SUPABASE_DB_PASSWORD`, optional `SUPABASE_DB_URL`. See [docs/DATABASE_MIGRATIONS.md](docs/DATABASE_MIGRATIONS.md#one-time-ci-setup).
 
 ```
 Browser (Vite)
