@@ -102,11 +102,22 @@ Run API from `Talentlens_V2`: `python scripts/run_api.py --port 8001`. Staging b
 
 Code: `src/Sites/Main/Pages/TalentLens/`
 
-### Members portal → ingest
+**Beta feedback:** After a search, use **Report an issue** (orange button in the results toolbar). Submissions go to Supabase `TalentLensFeedback`. Table DDL: `supabase/migrations/20261120120000_talentlens_schema.sql` ([DATABASE_MIGRATIONS.md](docs/DATABASE_MIGRATIONS.md)). Triage: `Talentlens_V2/docs/FEEDBACK_TRIAGE.md`.
 
-Members set `resume_link` / talent pool on the portal; Supabase trigger enqueues ingest jobs. Worker often run locally or on GCP — see `../Talentlens_V2/docs/DS3_INTEGRATION.md`.
+**UI (2026-09):** Results are card-only (no detail popup). Single feedback entry point — no per-candidate report icon.
 
-| Surface | Route / access |
-|---------|----------------|
-| Members portal | `?subdomain=members` (or `members.ds3atucsd.com` in prod) |
-| TalentLens | `/talentlens` |
+### Members portal → TalentLens ingest
+
+The **members subdomain** (`?subdomain=members`, or `members.ds3atucsd.com` in prod) is where members set `resume_link` and opt into the talent pool (`/profile`, signup). Those writes go to Supabase `Members`; a **database trigger** enqueues ingest jobs — the portal does not parse resumes itself.
+
+| Surface | Route / access | Role |
+|---------|----------------|------|
+| Members portal | `?subdomain=members` (or `members.ds3atucsd.com` in prod) | Profile, events, resume URL |
+| TalentLens search | `/talentlens` | Recruiter search (`TalentLensUsers` allowlist + auth gate) |
+
+**Ingest worker (GCP):** currently **OFF** — portal still enqueues jobs in Supabase; a Cloud Run Job (every 30 min when enabled) or local worker processes them. See sibling doc for costs and deploy.
+
+**Full integration architecture** (Supabase tables, worker, RLS, costs, roadmap):  
+`../Talentlens_V2/docs/DS3_INTEGRATION.md` (sibling repo in DS3_new workspace)
+
+Supabase env (portal): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` in `.env`. Schema promote to prod: [docs/DATABASE_MIGRATIONS.md](docs/DATABASE_MIGRATIONS.md).
