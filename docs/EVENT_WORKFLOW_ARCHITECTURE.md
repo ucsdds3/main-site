@@ -180,7 +180,7 @@ Implications:
 
 ## 5. End-to-end flows
 
-### 5.1 Create event (Executive)
+### 5.1 Create event (Board or Executive)
 
 ```
 EditCard Create

@@ -226,7 +226,8 @@ Intent lives in `Pages/Admin/Data/tables.json`. Writes that matter for event **s
 | Create / close sprint, roll leftover tasks | No | No | Yes |
 | Admin nav + `/admin`, `/admin/insights` | No (nav hidden) | Yes | Yes |
 | View Events / Members / Items / Attendance tables | — | View | View |
-| Create Events, Items | No | No | Yes |
+| Create Events | No | Yes | Yes |
+| Create Items | No | No | Yes |
 | Edit Events, Items, Members | No | No | Yes |
 | Create Members or edit Attendance | No | No | No (`canAdd`/`canEdit` empty) |
 | See / edit `workflow_status`, `internal_notes` | No | Hidden (`execOnly`) | Yes |
