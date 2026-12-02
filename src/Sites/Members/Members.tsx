@@ -14,6 +14,7 @@ import Admin from "./Pages/Admin/Admin";
 import Fundraising from "./Pages/Admin/Fundraising";
 import Insights from "./Pages/Admin/Insights";
 import Sprints from "./Pages/Sprints/Sprints";
+import Applications from "./Pages/Applications/Applications";
 import type { AdminLevel } from "./Pages/Admin/Utils/types";
 
 const isBoardOrExec = (level: AdminLevel | null) => level === "Board" || level === "Executive";
@@ -35,6 +36,8 @@ const Members = () => {
       navigate({ pathname: "/" });
     else if (location.pathname.includes("/admin/fundraising") && !isBoardOrExec(adminLevel))
       navigate({ pathname: "/" });
+    else if (location.pathname.includes("/admin/applications") && !isBoardOrExec(adminLevel))
+      navigate({ pathname: "/" });
     console.log(authState, "MEMBERS");
   }, [authState, adminLevel, location.pathname, location.search]);
 
@@ -44,6 +47,8 @@ const Members = () => {
       <Route path="/admin" element={<Admin />} />
       <Route path="/admin/insights" element={<Insights />} />
       <Route path="/admin/fundraising" element={<Fundraising />} />
+      <Route path="/admin/applications" element={<Applications />} />
+      <Route path="/admin/applications/:formId" element={<Applications />} />
       <Route path="/auth" element={<Auth />} />
       <Route path="/events/leaderboard" element={<Leaderboard />} />
       <Route path="/events" element={<Events />} />
