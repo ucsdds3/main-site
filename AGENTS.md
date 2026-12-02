@@ -112,7 +112,7 @@ main-site/
 ├── public/                       # Static assets (board photos, event images, …)
 ├── supabase/migrations/          # Versioned schema ups (source of truth)
 ├── supabase/tests/               # SQL tests CI runs after the ups (one rolled-back transaction each)
-├── supabase/functions/           # Edge Functions (confirm-event-status, notify-sprint-task)
+├── supabase/functions/           # Edge Functions (confirm-event-status, notify-sprint-task, notify-shop-order)
 ├── sql/                          # Historical one-offs only (do not add new schema here)
 ├── .github/workflows/            # Vercel deploy + Supabase migration CI
 ├── docs/                         # Feature architecture (event workflow)
@@ -275,7 +275,7 @@ This repo is the **anon-key frontend** plus Edge Functions and **versioned Postg
 |---|---|
 | `supabase/migrations/*.sql` | Forward migrations (source of truth) |
 | `supabase/migrations/revert/` | Manual down scripts (never auto-applied) |
-| `supabase/functions/` | Edge Functions (`confirm-event-status`, `notify-sprint-task`) |
+| `supabase/functions/` | Edge Functions (`confirm-event-status`, `notify-sprint-task`, `notify-shop-order`) |
 | `sql/events_workflow_status.sql` | Historical one-off (already on prod; do not re-add as a new migration) |
 | `sql/sprints.sql` | Pointer only — real file is the sprints migration |
 | `docs/DATABASE_MIGRATIONS.md` | How to change schema (migrations only; prod vs dev) |
@@ -296,7 +296,7 @@ Browser (Vite)
   ├─ RPC           check_member_email_exists, validate_event_code, get_my_attendance, insight RPCs,
   │                shop RPCs (place_order, set_order_status, item admin functions)
   ├─ Storage       "Profile Pictures", "Event Images", "Shop Images"
-  └─ functions.invoke("confirm-event-status"|"notify-sprint-task") + user JWT
+  └─ functions.invoke("confirm-event-status"|"notify-sprint-task"|"notify-shop-order") + user JWT
          └─ Edge Function uses service role + Resend (secrets, not Vite env)
 ```
 
@@ -354,7 +354,7 @@ Public list selects a subset and filters `complete`. QR column in admin is deriv
 | Table | Notes |
 |---|---|
 | `ItemVariants` | One row per size of an item: free-text `size_label` (e.g. `M`, `One size`; unique per item ignoring case) and `stock` (never negative). Readable signed out for live items |
-| `ShopOrders` | One row per checkout: `member_id`, `total_points`, random 12-character `pickup_code` (shown as a QR, scanned by Board), `status` `new` / `ready` / `picked_up` (admins may move it either way; orders are never cancelled or refunded), `picked_up_at` (set only while `picked_up`), `status_changed_at/_by`, `receipt_emailed_at` / `ready_emailed_at` (for the order emails; set by the service role only). Two FKs to `Members`, so embeds must name `Members!ShopOrders_member_id_fkey` |
+| `ShopOrders` | One row per checkout: `member_id`, `total_points`, random 12-character `pickup_code` (shown as a QR, scanned by Board), `status` `new` / `ready` / `picked_up` (admins may move it either way; orders are never cancelled or refunded), `picked_up_at` (set only while `picked_up`), `status_changed_at/_by`, `receipt_emailed_at` / `ready_emailed_at` (written by `notify-shop-order`). Two FKs to `Members`, so embeds must name `Members!ShopOrders_member_id_fkey` |
 | `ShopOrderItems` | The lines of an order: item name, colour and size copied in at checkout, `quantity` (1–10), `unit_cost`, `line_points` |
 
 No API writes on these tables (select grants only); every write goes through the shop RPCs (see **RPCs**), which lock the member row, then the variants (ascending id, both `for no key update`), then the order, so two checkouts can't double-spend or oversell (`supabase/tests/shop_functions.sql`, `shop_race.sh`). Reads: members read their own orders and lines; Board/Exec read everything. Tests: `supabase/tests/shop_tables.sql`. **Never run the shop reverts after launch** (they drop order history); hide items instead (`set_item_active(false)`).
@@ -421,6 +421,16 @@ Secrets (Supabase, not Vite): `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, optional `V
 
 Same `RESEND_*` secrets as `confirm-event-status`. Optional `MEMBERS_PORTAL_URL` (default `https://members.ds3atucsd.com`). Task writes still go client → PostgREST; a mail failure does not roll back the card.
 
+### Edge Function `notify-shop-order`
+
+`supabase/functions/notify-shop-order/index.ts`. Deploy: `supabase functions deploy notify-shop-order` (merging does not deploy it). Emails **the member only** (no Board email).
+
+1. Verify caller JWT; look up the caller in `Members` (service role).
+2. `kind = receipt` (caller: the buyer or Board/Exec) or `ready` (caller: Board/Exec; order must currently be `ready`, else `{status: "skipped", reason: "not_ready"}`).
+3. Claim `receipt_emailed_at` / `ready_emailed_at` (set only if empty) before sending, so each email goes out at most once per order, even if the order is dragged back and forth. Resend gets a 10 s timeout and an idempotency key; if sending fails the claim is released. Nothing retries automatically. If the function dies mid-send the column stays set; clear it to allow a resend.
+
+The email lists the lines, total, and pickup code (as text) with a link to `/store/orders` for the QR. The app calls it fire-and-forget after `place_order` returns `ok` (receipt) and after an order moves to `ready`. A mail failure never changes the order. Same `RESEND_*` secrets; optional `MEMBERS_PORTAL_URL`, `SHOP_PICKUP_INFO` (one sentence on where/when to pick up).
+
 ### Sprint board MCP server
 
 `mcp/sprint-board/` exposes `/sprints` to Claude: review the board, create / assign / move / review tasks. `board.ts` (queries + validation) and `tools.ts` (MCP tools) are shared by two entry points: `worker.ts`, the hosted Cloudflare Worker (OAuth sign-in page that takes the member's portal email + password, MCP over HTTP at `/mcp`, config `wrangler.jsonc`, deploy `npm run mcp:deploy`; merging does not redeploy it), and `server.ts`, local stdio for Claude Code / Desktop (`SPRINTS_MCP_EMAIL` / `SPRINTS_MCP_PASSWORD` in `.env`, project config `.mcp.json`). Both run every query with the member's own Supabase session, so sprints RLS applies exactly as in the UI. Never give either a service-role key. Validation in `board.ts` mirrors `constants.ts` / `useSprintBoard.ts`: change both together. A third packaging, `npm run mcp:bundle`, builds `server.ts` into a Claude Desktop extension (`dist-mcpb/ds3-sprint-board-<version>.mcpb`; manifest in `mcp/sprint-board/mcpb/`, release notes in `mcp/sprint-board/CHANGELOG.md`) that asks for the email + password at install. Typechecked by `tsconfig.mcp.json` + `tsconfig.worker.json` (part of `npm run build`). Setup + tools: `docs/SPRINT_BOARD_MCP.md`.
@@ -481,7 +491,7 @@ Row types: `src/Sites/Members/Pages/Admin/Utils/types.ts`, `src/Utils/types.ts`.
 | Role / admin permissions | `Pages/Admin/Data/tables.json`, `Members.tsx`, `Links.tsx` |
 | Admin tables | `useAdminFetch`, `EditCard` |
 | Sprint tracker | `src/Sites/Members/Pages/Sprints/`, `supabase/migrations/20260907220000_create_sprints.sql` |
-| Points shop (tables, RPCs) | `supabase/migrations/20261201120*_shop_*.sql`, `supabase/tests/shop_*` |
+| Points shop (tables, RPCs, email) | `supabase/migrations/20261201120*_shop_*.sql`, `supabase/tests/shop_*`, `supabase/functions/notify-shop-order/` |
 | Sprint board from Claude (MCP) | `mcp/sprint-board/`, `docs/SPRINT_BOARD_MCP.md` |
 | Events calendar / cards | `src/Shared/Events/` |
 | Cross-site nav / titles | `src/Hooks/useSiteHandler.ts`, `navbar.json` |
