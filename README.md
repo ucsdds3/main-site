@@ -106,4 +106,4 @@ The **members subdomain** (`?subdomain=members`) is where members set `resume_li
 **Full integration architecture** (Supabase tables, worker, RLS, costs, roadmap):  
 `../Talentlens_V2/docs/DS3_INTEGRATION.md` (sibling repo in DS3_new workspace)
 
-Supabase env (portal): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` in `.env`
+Supabase env (portal): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` in `.env`. Schema promote to prod: [docs/DATABASE_MIGRATIONS.md](docs/DATABASE_MIGRATIONS.md).

@@ -83,6 +83,36 @@ Point local or staging frontend at dev (`STAGING_VITE_SUPABASE_*` on Vercel, or 
 
 Never apply prod migrations from a laptop without the same review you would use for the GitHub Action.
 
+**Merging to `main` does not apply schema to prod.** After merge, run GitHub → **Actions** → **Supabase migrations** → **Run workflow** on `main` with **`apply=true`** (or dry-run only with `apply=false`).
+
+## One-time CI setup
+
+Store these in GitHub **Settings → Environments → `supabase-prod` → Environment secrets** (not repo-level secrets, not `VITE_*`):
+
+| Secret | Value | Where to get it |
+|--------|--------|-----------------|
+| `SUPABASE_PROJECT_ID` | `aogowlvmcvvrnryxuzlr` | DS3-prod project ref |
+| `SUPABASE_ACCESS_TOKEN` | `sbp_…` | [Account → Access Tokens](https://supabase.com/dashboard/account/tokens) — scoped to DS3-prod; **Project settings**, **API keys**, and **API key secrets** at **Read only** is enough for `supabase link` |
+| `SUPABASE_DB_PASSWORD` | Postgres password | DS3-prod → **Project Settings → Database** (reset if unknown) |
+| `SUPABASE_DB_URL` (optional) | `postgresql://…` | Database connection URI — faster dumps + PostgREST reload in apply job |
+
+```bash
+cd main-site
+gh secret set SUPABASE_PROJECT_ID --env supabase-prod --body "aogowlvmcvvrnryxuzlr"
+gh secret set SUPABASE_ACCESS_TOKEN --env supabase-prod
+gh secret set SUPABASE_DB_PASSWORD --env supabase-prod
+# optional:
+gh secret set SUPABASE_DB_URL --env supabase-prod
+```
+
+Resetting the database password does **not** rotate anon/service-role API keys; update GitHub secrets (and any saved `psql` URIs) after a reset.
+
+CI behavior after setup:
+
+- **validate** — ephemeral Postgres on every migrations PR/push
+- **dry_run** — `supabase db push --dry-run` against DS3-prod (fork PRs skip dry-run without failing)
+- **apply** — only on manual **Run workflow** with **`apply=true`**: backup artifact → `db push` to prod
+
 ## Local Supabase (optional)
 
 ```bash
@@ -96,7 +126,7 @@ Uses `supabase/seed.sql` for demo users after migrations; seed does **not** run 
 
 - Forward migrations are applied in order by timestamp.
 - **Revert scripts are manual** — not run by CI. Use after a restore from backup if a migration must be undone.
-- Prod backup artifacts: Supabase migrations workflow when `apply=true`.
+- Prod backup artifacts: workflow **Supabase migrations** when `apply=true` (artifact name `supabase-pre-migrate-<sha>`). Restore from that artifact before running manual revert SQL if needed.
 
 ## Quick reference
 
