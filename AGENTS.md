@@ -292,9 +292,9 @@ This repo is the **anon-key frontend** plus Edge Functions and **versioned Postg
 Browser (Vite)
   ├─ createClient(VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY)   src/Utils/supabase.ts
   ├─ Auth          email + password (signup, signin, reset, updateUser)
-  ├─ PostgREST     from("Members"|"Events"|"Attendance"|"Items"|"ShopItems"|"TalentLensUsers"|"TalentLensFeedback"|"Sprints"|"SprintTasks"|"SprintTaskAssignees"|"SprintTaskSprints")
+  ├─ PostgREST     from("Members"|"Events"|"Attendance"|"Items"|"ShopItems"|"ItemVariants"|"ShopOrders"|"ShopOrderItems"|"TalentLensUsers"|"TalentLensFeedback"|"Sprints"|"SprintTasks"|"SprintTaskAssignees"|"SprintTaskSprints")
   ├─ RPC           check_member_email_exists, validate_event_code, get_my_attendance, insight RPCs
-  ├─ Storage       "Profile Pictures", "Event Images"
+  ├─ Storage       "Profile Pictures", "Event Images", "Shop Images"
   └─ functions.invoke("confirm-event-status"|"notify-sprint-task") + user JWT
          └─ Edge Function uses service role + Resend (secrets, not Vite env)
 ```
@@ -344,9 +344,19 @@ Public list selects a subset and filters `complete`. QR column in admin is deriv
 
 **`Attendance`** — `member_id`, `event_id`, `check_in`/`created_at`, `points`. Members insert via `validate_event_code`. Admin is view-only (hard delete if Exec UI allowed it — `canEdit` is empty). Insights join `Members` + `Events`.
 
-**`Items`** — merch (`name`, `description`, `price` in dollars = what the club paid, `image`, `deleted`) plus points-shop columns from `20261115000100_items_shop_columns.sql`: `slug` (unique; filled from `name` by a trigger when blank), `image_path` (in the future `Shop Images` bucket), `points_cost`, `fulfillment_type` (`pickup` / `instant`), `active` (default off), `per_member_limit`, `sort_order`. Admin CRUD for Executives in `/admin`. Storefront is not wired yet. Only Board/Exec read the table itself; Executives insert/update; no API deletes (soft delete via `deleted`). That migration also creates `Items` if it is missing (fresh local DBs).
+**`Items`** — merch (`name`, `description`, `price` in dollars = what the club paid, `image`, `deleted`) plus points-shop columns from `20261115000100_items_shop_columns.sql`: `slug` (unique; filled from `name` by a trigger when blank), `image_path` (in the `Shop Images` bucket), `points_cost`, `fulfillment_type` (`pickup` / `instant`; not used by the v1 shop), `active` (default off), `per_member_limit` (not enforced yet), `sort_order`; and from `20261201120000_shop_tables.sql`: `category` (`hoodies` / `tees` / `hats` / `accessories`), `color` (one colourway per item; another colour is another item), `blurb` (one-line card text). Admin CRUD for Executives in `/admin`. Only Board/Exec read the table itself; Executives insert/update; no API deletes (soft delete via `deleted`). That migration also creates `Items` if it is missing (fresh local DBs).
 
 **`ShopItems`** (view) — the store's read-only window onto `Items`: live items only (`active` and not `deleted`), without `price` or `deleted`. Readable signed in **and signed out**. Members and visitors must read items through it, never the base table.
+
+**Points shop tables** (`20261201120000_shop_tables.sql`). Members spend `Members.points`; `experience` is never touched.
+
+| Table | Notes |
+|---|---|
+| `ItemVariants` | One row per size of an item: free-text `size_label` (e.g. `M`, `One size`; unique per item ignoring case) and `stock` (never negative). Readable signed out for live items |
+| `ShopOrders` | One row per checkout: `member_id`, `total_points`, random 12-character `pickup_code` (shown as a QR, scanned by Board), `status` `new` / `ready` / `picked_up` (admins may move it either way; orders are never cancelled or refunded), `picked_up_at` (set only while `picked_up`), `status_changed_at/_by`, `receipt_emailed_at` / `ready_emailed_at` (for the order emails; set by the service role only). Two FKs to `Members`, so embeds must name `Members!ShopOrders_member_id_fkey` |
+| `ShopOrderItems` | The lines of an order: item name, colour and size copied in at checkout, `quantity` (1–10), `unit_cost`, `line_points` |
+
+No API writes on these tables (select grants only); writes come with the shop database functions in a later migration. Reads: members read their own orders and lines; Board/Exec read everything. Tests: `supabase/tests/shop_tables.sql`. **Never run the shop reverts after launch** (they drop order history); hide items instead (`Items.active = false`).
 
 **`TalentLensUsers`** — `email`, `role`, `active`. Read-only from this app (allowlist).
 
@@ -382,6 +392,7 @@ Helpers: `is_board_or_exec()`, `is_executive()` (JWT email → `Members.admin_le
 |---|---|---|
 | `Profile Pictures` | Signed-in member | Upload + public or long-lived signed URL; also stored on Auth metadata + `Members.profile_picture` |
 | `Event Images` | Admin event edit | Same public/signed-URL pattern |
+| `Shop Images` | Executives upload; anyone reads via public URL | Created by the shop tables migration (public, 5 MB, webp/png/jpeg; skipped where Storage is missing, e.g. CI). Store the path in `Items.image_path` |
 
 Bucket names are exact strings in `useUploadPFP.ts` and `useEditCard.ts`.
 
@@ -439,6 +450,8 @@ Most tables do **not** have policies checked in here. The UI is a presentation l
 
 Known gap (documented in `docs/EVENT_WORKFLOW_ARCHITECTURE.md`): `internal_notes` is only hidden in the UI. Anyone who can `select *` on `Events` under current RLS could read notes. Status **writes** are enforced in the Edge Function. Do not treat UI `execOnly` as server security.
 
+**Points shop** tables have RLS and select-only grants (`20261201120000_shop_tables.sql`); nothing can write them through the API. See **Points shop tables** above.
+
 Row types: `src/Sites/Members/Pages/Admin/Utils/types.ts`, `src/Utils/types.ts`.
 
 ## Conventions for agents
@@ -464,6 +477,7 @@ Row types: `src/Sites/Members/Pages/Admin/Utils/types.ts`, `src/Utils/types.ts`.
 | Role / admin permissions | `Pages/Admin/Data/tables.json`, `Members.tsx`, `Links.tsx` |
 | Admin tables | `useAdminFetch`, `EditCard` |
 | Sprint tracker | `src/Sites/Members/Pages/Sprints/`, `supabase/migrations/20260907220000_create_sprints.sql` |
+| Points shop (tables) | `supabase/migrations/20261201120000_shop_tables.sql`, `supabase/tests/shop_tables.sql` |
 | Sprint board from Claude (MCP) | `mcp/sprint-board/`, `docs/SPRINT_BOARD_MCP.md` |
 | Events calendar / cards | `src/Shared/Events/` |
 | Cross-site nav / titles | `src/Hooks/useSiteHandler.ts`, `navbar.json` |
