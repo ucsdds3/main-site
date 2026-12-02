@@ -50,15 +50,15 @@ export default function FormSettings({
 
   return (
     <FormCardShell id="application-settings">
-      <div>
+      <div className="flex flex-col gap-4">
         <h2 className="m-0 text-lg text-(--obs-text-primary)">Application details</h2>
-        <p className="mt-1 mb-0 text-sm leading-6 text-(--obs-text-muted)">
+        <p className="m-0 text-sm leading-6 text-(--obs-text-muted)">
           Team, dates, and contact info sit with the form. The questions below are what an applicant
           fills out.
         </p>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
-        <div>
+        <div className="flex flex-col gap-2">
           <Select
             label="Team"
             fieldId="application-team"
@@ -74,7 +74,7 @@ export default function FormSettings({
           />
           <FieldError message={showErrors ? issues.teamKey : undefined} />
         </div>
-        <div>
+        <div className="flex flex-col gap-2">
           <Select
             label="Quarter"
             fieldId="application-cycle"
@@ -94,7 +94,7 @@ export default function FormSettings({
           />
           <FieldError message={showErrors ? issues.cycle : undefined} />
         </div>
-        <div>
+        <div className="flex flex-col gap-2">
           <Input
             label="Opens"
             fieldId="application-opens"
@@ -108,7 +108,7 @@ export default function FormSettings({
           />
           <FieldError message={showErrors ? issues.opensAt : undefined} />
         </div>
-        <div>
+        <div className="flex flex-col gap-2">
           <Input
             label="Due"
             fieldId="application-due"
@@ -122,7 +122,7 @@ export default function FormSettings({
           />
           <FieldError message={showErrors ? issues.dueAt : undefined} />
         </div>
-        <div className="md:col-span-2">
+        <div className="flex flex-col gap-2 md:col-span-2">
           <Input
             label="Contact emails"
             fieldId="application-emails"
@@ -136,7 +136,7 @@ export default function FormSettings({
           />
           <FieldError message={showErrors ? issues.posterEmails : undefined} />
         </div>
-        <div className="md:col-span-2">
+        <div className="flex flex-col gap-2 md:col-span-2">
           <TextArea
             label="Preferred experience"
             fieldId="application-experience"

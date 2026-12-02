@@ -75,13 +75,13 @@ export default function QuestionCard({
         if (id) onDropId(id);
       }}
       className={twMerge(
-        "obs-panel scroll-mt-24 cursor-default p-5 transition-shadow",
+        "obs-panel scroll-mt-24 cursor-default p-8 transition-shadow",
         selected && "shadow-[inset_4px_0_0_#19B5CA]",
         over && "ring-2 ring-[#19B5CA]",
         dragging && "opacity-50"
       )}
     >
-      <div className="mb-3 flex items-center gap-2">
+      <div className="mb-4 flex items-center gap-2">
         <button
           type="button"
           draggable
@@ -109,7 +109,7 @@ export default function QuestionCard({
       </div>
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_16rem]">
-        <div>
+        <div className="flex flex-col gap-2">
           <Input
             label="Question"
             fieldId={`prompt-${question.id}`}
@@ -148,7 +148,7 @@ export default function QuestionCard({
         autoComplete="off"
         value={question.helpText}
         setValue={helpText => onChange({ ...question, helpText })}
-        className="mt-3 w-full min-w-0"
+        className="mt-4 w-full min-w-0"
       />
 
       <div className="mt-4">
@@ -167,7 +167,7 @@ export default function QuestionCard({
         <IconButton label="Delete question" onClick={onDelete}>
           <FiTrash2 size={16} />
         </IconButton>
-        <span className="mx-1 hidden h-6 w-px bg-(--obs-border) sm:block" />
+        <span className="mx-2 hidden h-6 w-px bg-(--obs-border) sm:block" />
         <Switch
           id={`required-${question.id}`}
           label="Required"

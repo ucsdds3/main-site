@@ -38,12 +38,8 @@ export default function FormGallery({
 
   return (
     <div className="flex flex-col gap-8">
-      <div>
-        <div className="obs-eyebrow-row">
-          <div className="obs-accent-bar-cyan" />
-          <span className="text-eyebrow text-eyebrow-cyan">Admin</span>
-        </div>
-        <h1 className="mb-2 mt-3 text-fluid-page-hero">Applications</h1>
+      <div className="flex flex-col gap-4">
+        <h1 className="m-0 text-fluid-page-hero">Applications</h1>
         <p className="m-0 max-w-xl text-sm leading-6 text-(--obs-text-muted)">
           Build a native application the way you would a Google Form. Questions and the preview stay
           in this browser tab. Nothing is published yet.
@@ -62,11 +58,11 @@ export default function FormGallery({
         className="w-full min-w-0 max-w-md"
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-8 sm:grid-cols-2 xl:grid-cols-3">
         <button
           type="button"
           onClick={onCreate}
-          className="flex min-h-44 cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-[rgba(25,181,202,0.45)] bg-[rgba(25,181,202,0.06)] p-6 text-[#19B5CA] transition hover:bg-[rgba(25,181,202,0.12)]"
+          className="flex min-h-44 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[rgba(25,181,202,0.45)] bg-[rgba(25,181,202,0.06)] p-8 text-[#19B5CA] transition hover:bg-[rgba(25,181,202,0.12)]"
         >
           <FiPlus size={22} />
           <span className="font-mono text-xs uppercase tracking-[0.16em]">Blank form</span>

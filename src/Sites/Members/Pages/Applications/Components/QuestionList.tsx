@@ -32,14 +32,14 @@ export default function QuestionList({
 
   if (questions.length === 0) {
     return (
-      <p className="m-0 rounded-2xl border border-dashed border-(--obs-border) px-5 py-8 text-center text-sm text-(--obs-text-muted)">
+      <p className="m-0 rounded-2xl border border-dashed border-(--obs-border) px-8 py-8 text-center text-sm text-(--obs-text-muted)">
         This form has no questions yet. Add one to start building it.
       </p>
     );
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-8">
       {questions.map((question, index) => (
         <QuestionCard
           key={question.id}

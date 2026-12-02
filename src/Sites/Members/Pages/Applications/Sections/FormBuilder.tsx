@@ -20,6 +20,7 @@ import {
 } from "../Utils/draft";
 import type { FormDraft } from "../Utils/types";
 import FormPreview from "./FormPreview";
+import ResponseReview from "./ResponseReview";
 
 type FormBuilderProps = {
   form: FormDraft;
@@ -29,7 +30,7 @@ type FormBuilderProps = {
 };
 
 export default function FormBuilder({ form, catalog, onChange, onBack }: FormBuilderProps) {
-  const [mode, setMode] = useState<"edit" | "preview">("edit");
+  const [mode, setMode] = useState<"edit" | "preview" | "responses">("edit");
   const [showErrors, setShowErrors] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(form.questions[0]?.id ?? null);
   const issues = validateForm(form);
@@ -76,8 +77,8 @@ export default function FormBuilder({ form, catalog, onChange, onBack }: FormBui
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-[860px] flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex w-full flex-col gap-8">
+      <div className="mx-auto flex w-full max-w-[860px] flex-wrap items-center justify-between gap-4">
         <button
           type="button"
           onClick={onBack}
@@ -86,29 +87,39 @@ export default function FormBuilder({ form, catalog, onChange, onBack }: FormBui
           <FiArrowLeft size={14} />
           Applications
         </button>
-        <div className="flex rounded-full border border-(--obs-border) p-1">
-          {(["edit", "preview"] as const).map(item => (
+        <div className="flex rounded-full border border-(--obs-border) p-2">
+          {(
+            [
+              ["edit", "Edit"],
+              ["preview", "Preview"],
+              ["responses", "Responses"],
+            ] as const
+          ).map(([item, label]) => (
             <button
               key={item}
               type="button"
               aria-pressed={mode === item}
-              onClick={() => (item === "preview" ? openPreview() : setMode("edit"))}
+              onClick={() => (item === "preview" ? openPreview() : setMode(item))}
               className={twMerge(
                 "cursor-pointer rounded-full border-0 px-4 py-2 font-mono text-[0.68rem] uppercase tracking-[0.14em]",
                 mode === item ? "bg-[#19B5CA] text-white" : "bg-transparent text-(--obs-text-muted)"
               )}
             >
-              {item === "edit" ? "Edit" : "Preview"}
+              {label}
             </button>
           ))}
         </div>
       </div>
 
       {mode === "preview" ? (
-        <FormPreview form={form} catalog={catalog} onEdit={() => setMode("edit")} />
+        <div className="mx-auto w-full max-w-[860px]">
+          <FormPreview form={form} onEdit={() => setMode("edit")} />
+        </div>
+      ) : mode === "responses" ? (
+        <ResponseReview />
       ) : (
-        <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
-          <div className="flex min-w-0 flex-col gap-4">
+        <div className="mx-auto grid w-full max-w-[860px] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_auto]">
+          <div className="flex min-w-0 flex-col gap-8">
             <FormHeader form={form} issues={issues} showErrors={showErrors} onChange={onChange} />
             <FormSettings
               form={form}
@@ -143,13 +154,13 @@ export default function FormBuilder({ form, catalog, onChange, onBack }: FormBui
             <button
               type="button"
               onClick={addQuestion}
-              className="obs-panel w-full cursor-pointer px-4 py-3 font-mono text-xs uppercase tracking-[0.14em] text-[#19B5CA] lg:hidden"
+              className="obs-panel w-full cursor-pointer px-4 py-4 font-mono text-xs uppercase tracking-[0.14em] text-[#19B5CA] lg:hidden"
             >
               Add question
             </button>
           </div>
           <div className="sticky top-24 hidden lg:block">
-            <div className="obs-panel flex flex-col gap-1 p-1.5">
+            <div className="obs-panel flex flex-col gap-2 p-2">
               <IconButton label="Add question" onClick={addQuestion}>
                 <FiPlus size={18} />
               </IconButton>

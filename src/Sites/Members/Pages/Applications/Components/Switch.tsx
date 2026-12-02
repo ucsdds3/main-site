@@ -9,7 +9,7 @@ type SwitchProps = {
 
 export default function Switch({ label, checked, onChange, id }: SwitchProps) {
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-2">
       <span id={id ? `${id}-label` : undefined} className="text-sm text-(--obs-text-primary)">
         {label}
       </span>

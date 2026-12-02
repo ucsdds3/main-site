@@ -19,6 +19,8 @@ type ControlProps = {
   question: QuestionDraft;
   value: AnswerValue;
   onChange: (value: AnswerValue) => void;
+  /** Stored responses stay visible in the inputs without being edited. */
+  locked?: boolean;
 };
 
 function AnswerHint({ text }: { text: string }) {
@@ -33,7 +35,7 @@ function FixedChoices({ choices }: { choices: string[] }) {
   return (
     <ul className="m-0 flex list-none flex-col gap-2 p-0">
       {choices.map(choice => (
-        <li key={choice} className="flex items-center gap-3 text-sm text-(--obs-text-faint)">
+        <li key={choice} className="flex items-center gap-2 text-sm text-(--obs-text-faint)">
           <span className="h-4 w-4 rounded-full border border-(--obs-border-mid)" />
           {choice}
         </li>
@@ -129,7 +131,7 @@ function ChoiceEditor({ question, optionsError, onChange }: EditorProps) {
         type="button"
         disabled={question.options.length >= 30}
         onClick={() => insertAfter(question.options.length - 1)}
-        className="mt-1 cursor-pointer self-start border-0 bg-transparent p-0 text-sm text-[#19B5CA] disabled:cursor-not-allowed disabled:opacity-40"
+        className="cursor-pointer self-start border-0 bg-transparent p-0 text-sm text-[#19B5CA] disabled:cursor-not-allowed disabled:opacity-40"
       >
         Add option
       </button>
@@ -141,7 +143,7 @@ function ChoiceEditor({ question, optionsError, onChange }: EditorProps) {
 function TextLengthEditor({ question, maxLengthError, onChange }: EditorProps) {
   const cap = QUESTION_TYPE_META[question.type].maxLengthCap ?? 500;
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       <AnswerHint text={QUESTION_TYPE_META[question.type].editorHint} />
       <Input
         label="Max length"
@@ -179,7 +181,7 @@ export function QuestionEditor(props: EditorProps) {
   return <Editor {...props} />;
 }
 
-function ChoiceControl({ question, value, onChange }: ControlProps) {
+function ChoiceControl({ question, value, onChange, locked }: ControlProps) {
   if (question.type === "multi_select") {
     const selected = Array.isArray(value) ? value : [];
     return (
@@ -187,13 +189,17 @@ function ChoiceControl({ question, value, onChange }: ControlProps) {
         {question.options.map((option, index) => (
           <label
             key={`${question.id}-${index}`}
-            className="flex items-center gap-3 text-sm text-(--obs-text-primary)"
+            className={twMerge(
+              "flex items-center gap-2 text-sm",
+              locked ? "text-white/70" : "text-(--obs-text-primary)"
+            )}
           >
             <input
               type="checkbox"
               className="accent-[#19B5CA]"
               checked={selected.includes(option)}
               onChange={() => {
+                if (locked) return;
                 const next = selected.includes(option)
                   ? selected.filter(item => item !== option)
                   : [...selected, option];
@@ -213,14 +219,20 @@ function ChoiceControl({ question, value, onChange }: ControlProps) {
       {question.options.map((option, index) => (
         <label
           key={`${question.id}-${index}`}
-          className="flex items-center gap-3 text-sm text-(--obs-text-primary)"
+          className={twMerge(
+            "flex items-center gap-2 text-sm",
+            locked ? "text-white/70" : "text-(--obs-text-primary)"
+          )}
         >
           <input
             type="radio"
             name={`question-${question.id}`}
             className="accent-[#19B5CA]"
             checked={selected === option}
-            onChange={() => onChange(option)}
+            onChange={() => {
+              if (locked) return;
+              onChange(option);
+            }}
           />
           {option}
         </label>
@@ -229,7 +241,7 @@ function ChoiceControl({ question, value, onChange }: ControlProps) {
   );
 }
 
-function TextControl({ question, value, onChange }: ControlProps) {
+function TextControl({ question, value, onChange, locked }: ControlProps) {
   const text = typeof value === "string" ? value : "";
   const cap = question.maxLength.trim() ? Number(question.maxLength) : undefined;
   const shared = {
@@ -239,18 +251,19 @@ function TextControl({ question, value, onChange }: ControlProps) {
     value: text,
     maxLength: cap,
     autoComplete: "off" as const,
+    readOnly: locked,
   };
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-2">
       {question.type === "long_text" ? (
-        <TextArea {...shared} rows={4} setValue={onChange} />
+        <TextArea {...shared} rows={4} setValue={locked ? undefined : onChange} />
       ) : (
         <Input
           {...shared}
           type={question.type === "url" ? "url" : "text"}
           placeholder={question.type === "url" ? "https://" : undefined}
-          setValue={onChange}
+          setValue={locked ? undefined : onChange}
           className="w-full min-w-0"
         />
       )}
