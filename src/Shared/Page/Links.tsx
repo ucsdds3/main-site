@@ -29,6 +29,10 @@ const Links = ({ menuOpen }: { menuOpen: boolean }) => {
         <NavItem label="Sprints" data="/sprints" />
       )}
 
+      {isMembers && isAuthed && (adminLevel === "Board" || adminLevel === "Executive") && (
+        <NavItem label="Shop Admin" data="/store/admin" />
+      )}
+
       {isMembers && isAuthed && adminLevel !== "Member" && (
         <NavItem
           label="Admin"
