@@ -1,0 +1,19 @@
+[
+  {
+    "id": 1,
+    "title": "Software committee",
+    "team_key": "SOFTWARE",
+    "description": "Tell us what you want to build with DS3 this quarter.",
+    "preferred_experience": "A project, internship, or class where you wrote code.",
+    "application_url": null,
+    "poster_emails": "software@ds3atucsd.com",
+    "opens_at": "2026-11-17T02:00:00+00:00",
+    "due_at": "2026-12-15T07:59:00+00:00",
+    "deleted": false,
+    "created_at": "2026-11-10T18:04:00+00:00",
+    "updated_at": "2026-11-10T18:20:00+00:00",
+    "cycle": "FA26",
+    "form_mode": "native",
+    "requires_resume": true
+  }
+]
