@@ -360,6 +360,18 @@ Public list selects a subset and filters `complete`. QR column in admin is deriv
 
 No API writes on these tables (select grants only); every write goes through the shop RPCs (see **RPCs**), which lock the member row, then the variants (ascending id, both `for no key update`), then the order, so two checkouts can't double-spend or oversell (`supabase/tests/shop_functions.sql`, `shop_race.sh`). Reads: members read their own orders and lines; Board/Exec read everything. Tests: `supabase/tests/shop_tables.sql`. **Never run the shop reverts after launch** (they drop order history); hide items instead (`set_item_active(false)`).
 
+**Shop frontend data layer** — the store and shop-admin pages import these instead of querying shop tables themselves:
+
+| File | What |
+|---|---|
+| `src/Sites/Members/Utils/shop/types.ts` | Row types, every RPC's `{status}` result union, `ItemDraft` (admin form) |
+| `src/Sites/Members/Utils/shop/api.ts` | One wrapper per shop RPC, `findOrderByPickupCode`, `notifyShopOrder`, `uploadShopImage`, `shopImageUrl`. Never throw; failures are `{status: "request_failed"}` |
+| `src/Sites/Members/Utils/shop/messages.ts`, `format.ts` | `shopMessage(result)` (plain-English text for any status); `formatOrderNumber` (`DS3-0007`), `stockBySize`, `totalStock`, `isSoldOut`, `normalizePickupCode` |
+| `Pages/Store/Hooks/` | `useShopCatalog` (works signed out), `useShopMember` (id + points), `useMyOrders`, `usePlaceOrder` (cart checkout; sends the receipt email) |
+| `Pages/Admin/Hooks/useShopOrders.ts`, `useShopAdmin.ts` | Board/Exec order board (`moveOrder`, `findByPickupCode`; sends the ready email); Exec item editing (`saveItem` sends only what changed) |
+
+Hooks don't toast; they return results. Stock edits send the stock the form started from, so a checkout in between makes the save return `stock_changed` instead of overwriting it.
+
 **`TalentLensUsers`** — `email`, `role`, `active`. Read-only from this app (allowlist).
 
 **`TalentLensFeedback`** — insert from search UI (`feedbackApi.ts`).
@@ -430,7 +442,7 @@ Same `RESEND_*` secrets as `confirm-event-status`. Optional `MEMBERS_PORTAL_URL`
 2. `kind = receipt` (caller: the buyer or Board/Exec) or `ready` (caller: Board/Exec; order must currently be `ready`, else `{status: "skipped", reason: "not_ready"}`).
 3. Claim `receipt_emailed_at` / `ready_emailed_at` (set only if empty) before sending, so each email goes out at most once per order, even if the order is dragged back and forth. Resend gets a 10 s timeout and an idempotency key; if sending fails the claim is released. Nothing retries automatically. If the function dies mid-send the column stays set; clear it to allow a resend.
 
-The email lists the lines, total, and pickup code (as text) with a link to `/store/orders` for the QR. The app calls it fire-and-forget after `place_order` returns `ok` (receipt) and after an order moves to `ready`. A mail failure never changes the order. Same `RESEND_*` secrets; optional `MEMBERS_PORTAL_URL`, `SHOP_PICKUP_INFO` (one sentence on where/when to pick up).
+The email lists the lines, total, and pickup code (as text) with a link to `/store/orders` for the QR. Called fire-and-forget by `notifyShopOrder` in `src/Sites/Members/Utils/shop/api.ts` from `usePlaceOrder` and `useShopOrders`. A mail failure never changes the order. Same `RESEND_*` secrets; optional `MEMBERS_PORTAL_URL`, `SHOP_PICKUP_INFO` (one sentence on where/when to pick up).
 
 ### Sprint board MCP server
 
@@ -467,7 +479,7 @@ Known gap (documented in `docs/EVENT_WORKFLOW_ARCHITECTURE.md`): `internal_notes
 
 **Points shop** tables have RLS and select-only grants (`20261201120000_shop_tables.sql`); all writes go through the SECURITY DEFINER shop RPCs. See **Points shop tables** above.
 
-Row types: `src/Sites/Members/Pages/Admin/Utils/types.ts`, `src/Utils/types.ts`.
+Row types: `src/Sites/Members/Pages/Admin/Utils/types.ts`, `src/Utils/types.ts`, shop: `src/Sites/Members/Utils/shop/types.ts`.
 
 ## Conventions for agents
 
@@ -492,7 +504,7 @@ Row types: `src/Sites/Members/Pages/Admin/Utils/types.ts`, `src/Utils/types.ts`.
 | Role / admin permissions | `Pages/Admin/Data/tables.json`, `Members.tsx`, `Links.tsx` |
 | Admin tables | `useAdminFetch`, `EditCard` |
 | Sprint tracker | `src/Sites/Members/Pages/Sprints/`, `supabase/migrations/20260907220000_create_sprints.sql` |
-| Points shop (tables, RPCs, email) | `supabase/migrations/20261201120*_shop_*.sql`, `supabase/tests/shop_*`, `supabase/functions/notify-shop-order/` |
+| Points shop (data, RPCs, email) | `src/Sites/Members/Utils/shop/`, `supabase/migrations/20261201120*_shop_*.sql`, `supabase/functions/notify-shop-order/` |
 | Sprint board from Claude (MCP) | `mcp/sprint-board/`, `docs/SPRINT_BOARD_MCP.md` |
 | Events calendar / cards | `src/Shared/Events/` |
 | Cross-site nav / titles | `src/Hooks/useSiteHandler.ts`, `navbar.json` |
