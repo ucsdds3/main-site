@@ -1,6 +1,6 @@
 -- Allow Board (not only Executive) to create Events rows.
 -- Edit / delete / Confirm status remain Executive-only.
--- Revert: supabase/migrations/revert/20261202225000_events_board_can_insert.sql
+-- Revert: supabase/migrations/revert/20261202225044_events_board_can_insert.sql
 
 do $$
 begin
