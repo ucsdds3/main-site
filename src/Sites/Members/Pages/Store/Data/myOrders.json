@@ -1,0 +1,31 @@
+[
+  {
+    "id": "DS3-0184",
+    "placed": "Nov 19, 2026",
+    "status": "new",
+    "items": [{ "slug": "ds3-hoodie", "size": "M", "qty": 1 }]
+  },
+  {
+    "id": "DS3-0142",
+    "placed": "Nov 14, 2026",
+    "status": "ready",
+    "items": [
+      { "slug": "ds3-logo-tee-black", "size": "M", "qty": 1 },
+      { "slug": "ds3-cap", "size": "One size", "qty": 1 }
+    ]
+  },
+  {
+    "id": "DS3-0117",
+    "placed": "Oct 30, 2026",
+    "status": "picked_up",
+    "pickedUp": "Oct 31",
+    "items": [{ "slug": "sticker-pack", "size": "One size", "qty": 1 }]
+  },
+  {
+    "id": "DS3-0098",
+    "placed": "Oct 12, 2026",
+    "status": "picked_up",
+    "pickedUp": "Oct 14",
+    "items": [{ "slug": "ds3-tote", "size": "One size", "qty": 1 }]
+  }
+]
