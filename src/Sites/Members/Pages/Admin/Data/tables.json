@@ -26,7 +26,7 @@
       }
     },
     "permissions": {
-      "canAdd": ["Executive"],
+      "canAdd": ["Board", "Executive"],
       "canEdit": ["Executive"],
       "canView": ["Board", "Executive"]
     }

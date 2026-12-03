@@ -14,6 +14,7 @@
 @theme {
   --font-heading: "DM Serif Display", Georgia, serif;
   --font-body: "Albert Sans", "Darker Grotesque", sans-serif;
+  --font-hand: "Gaegu", "Albert Sans", cursive;
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
 

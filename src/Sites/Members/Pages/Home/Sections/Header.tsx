@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 
 import Section from "src/Shared/Page/Section";
+import { useSiteHandler } from "src/Hooks/useSiteHandler";
 
 import { useAuthStore } from "../../../Hooks/useAuthStore";
 import { useHeaderStats } from "../Hooks/useHeaderStats";
@@ -8,6 +9,7 @@ import Avatar from "../Components/Avatar";
 
 const Header = () => {
   const { user } = useAuthStore();
+  const { navigate } = useSiteHandler();
   const { xp, xpNeeded, progress, tier, nextTier, points } = useHeaderStats();
 
   return (
@@ -57,10 +59,14 @@ const Header = () => {
             <span className="fl-text-lg/2xl text-(--obs-text-muted)">Points</span>
             <span className="mt-4 max-w-56 text-balance text-center fl-text-sm/base text-(--obs-text-muted)">
               Buy merch in the{" "}
-              <a href="/store" className="obs-link underline">
+              <button
+                type="button"
+                onClick={() => navigate({ pathname: "/store" })}
+                className="obs-link underline"
+              >
                 Store
-              </a>
-              !<br /> (Coming Soon)
+              </button>
+              !
             </span>
           </div>
         </div>

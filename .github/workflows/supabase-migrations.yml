@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "supabase/migrations/**"
+      - "supabase/tests/**"
       - "supabase/config.toml"
       - ".github/workflows/supabase-migrations.yml"
   push:
@@ -11,6 +12,7 @@ on:
       - main
     paths:
       - "supabase/migrations/**"
+      - "supabase/tests/**"
       - "supabase/config.toml"
       - ".github/workflows/supabase-migrations.yml"
   workflow_dispatch:
@@ -30,7 +32,8 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17
+        # pgvector required by 20261120120000_talentlens_schema.sql
+        image: pgvector/pgvector:pg17
         env:
           POSTGRES_PASSWORD: postgres
         ports:
@@ -48,16 +51,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Stub brownfield Membership tables
+      - name: Stub Supabase Auth roles (vanilla Postgres only)
         run: |
           psql -v ON_ERROR_STOP=1 <<'SQL'
+          -- Core tables: 20260907215800_brownfield_core_schema.sql in the migration loop below.
           -- Vanilla Postgres has neither Supabase Auth nor its roles.
           create schema if not exists auth;
+
+          -- Hackathon matching FKs reference auth.users; Supabase has this, vanilla CI does not.
+          create table if not exists auth.users (
+            id uuid primary key default gen_random_uuid(),
+            email text
+          );
+
           create or replace function auth.jwt()
           returns jsonb
           language sql
           stable
-          as $$ select '{}'::jsonb $$;
+          as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
 
           create or replace function auth.uid()
           returns uuid
@@ -69,7 +80,7 @@ jobs:
           returns text
           language sql
           stable
-          as $$ select null::text $$;
+          as $$ select auth.jwt() ->> 'email' $$;
 
           do $$
           begin
@@ -81,33 +92,14 @@ jobs:
             end if;
           end $$;
 
-          create table public."Members" (
-            id bigint generated always as identity primary key,
-            email text,
-            full_name text,
-            admin_level text,
-            deleted boolean default false,
-            teams jsonb,
-            github_link text,
-            resume_link text,
-            linkedin_link text,
-            other_link text,
-            profile_picture text
-          );
+          grant usage on schema auth to anon, authenticated;
+          grant execute on all functions in schema auth to anon, authenticated;
 
-          -- Events + Attendance exist on Membership but are not in versioned ups.
-          create table public."Events" (
-            id bigint generated always as identity primary key,
-            name text
-          );
-
-          create table public."Attendance" (
-            id bigint generated always as identity primary key,
-            created_at timestamptz not null default now(),
-            updated_at timestamptz not null default now(),
-            member_id bigint references public."Members"(id),
-            event_id bigint references public."Events"(id)
-          );
+          -- Supabase grants every new public table/sequence to the API roles by default
+          -- (migrations revoke what they do not want). Mirror that before any table exists.
+          alter default privileges in schema public grant all on tables to anon, authenticated;
+          alter default privileges in schema public grant all on sequences to anon, authenticated;
+          alter default privileges in schema public grant execute on functions to anon, authenticated;
           SQL
 
       - name: Apply checked-in up migrations
@@ -123,10 +115,27 @@ jobs:
             psql -v ON_ERROR_STOP=1 -f "$f"
           done
 
+      - name: Database tests
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/items.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/shop_tables.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/shop_functions.sql
+          bash supabase/tests/shop_race.sh
+
       - name: Smoke-test revert script
         run: |
           # Revert newest first so helpers (e.g. is_executive) still exist for dependent RLS.
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/revert/20261202225044_events_board_can_insert.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/revert/20261202063712_application_forms_schema.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/revert/20261201120100_shop_functions.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/revert/20261201120000_shop_tables.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/revert/20261120120100_legacy_prod_tables.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/revert/20261120120000_talentlens_schema.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/revert/20261119014320_team_member_board_members.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/revert/20261115000100_items_shop_columns.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/revert/20261115000000_lock_down_items.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/revert/20261111200000_hackathon_matching_enrollment.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/revert/20261028000000_lock_down_members_events.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/revert/20260926210000_applications_team_key.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/revert/20260926200000_applications.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/revert/20260926013000_fundraising_meter.sql
@@ -143,10 +152,22 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20260926013000_fundraising_meter.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20260926200000_applications.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20260926210000_applications_team_key.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261028000000_lock_down_members_events.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261111200000_hackathon_matching_enrollment.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261115000000_lock_down_items.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261115000100_items_shop_columns.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261119014320_team_member_board_members.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261120120000_talentlens_schema.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261120120100_legacy_prod_tables.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261201120000_shop_tables.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261201120100_shop_functions.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261202063712_application_forms_schema.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261202225044_events_board_can_insert.sql
 
   dry_run:
     name: Dry-run against linked project
     runs-on: ubuntu-latest
+    environment: supabase-prod
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
@@ -154,15 +175,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Skip if remote secrets are not configured
+      - name: Preflight remote secrets
         id: secrets
+        env:
+          IS_FORK_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
-          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_PROJECT_ID" ] || [ -z "$SUPABASE_DB_PASSWORD" ]; then
+          if [ "$IS_FORK_PR" = "true" ]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "Remote dry-run skipped. Add SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_ID, SUPABASE_DB_PASSWORD."
-          else
-            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "Fork PR: remote dry-run skipped (no access to supabase-prod environment secrets)."
+            exit 0
           fi
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_PROJECT_ID" ] || [ -z "$SUPABASE_DB_PASSWORD" ]; then
+            echo "::error::Missing supabase-prod secrets. See docs/DATABASE_MIGRATIONS.md#one-time-ci-setup"
+            exit 1
+          fi
+          echo "configured=true" >> "$GITHUB_OUTPUT"
 
       - uses: supabase/setup-cli@v1
         if: steps.secrets.outputs.configured == 'true'
@@ -172,7 +199,7 @@ jobs:
       - name: Link and dry-run
         if: steps.secrets.outputs.configured == 'true'
         run: |
-          supabase link --project-ref "$SUPABASE_PROJECT_ID"
+          supabase link --project-ref "$SUPABASE_PROJECT_ID" --password "$SUPABASE_DB_PASSWORD"
           supabase db push --dry-run
 
   apply:
@@ -191,6 +218,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Preflight remote secrets
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_PROJECT_ID" ] || [ -z "$SUPABASE_DB_PASSWORD" ]; then
+            echo "::error::Missing supabase-prod secrets. See docs/DATABASE_MIGRATIONS.md#one-time-ci-setup"
+            exit 1
+          fi
+
       - uses: supabase/setup-cli@v1
         with:
           version: 2.116.0
@@ -203,7 +237,7 @@ jobs:
             supabase db dump --db-url "$SUPABASE_DB_URL" -f "backups/schema-${stamp}.sql"
             supabase db dump --db-url "$SUPABASE_DB_URL" --data-only --use-copy -f "backups/data-${stamp}.sql"
           else
-            supabase link --project-ref "$SUPABASE_PROJECT_ID"
+            supabase link --project-ref "$SUPABASE_PROJECT_ID" --password "$SUPABASE_DB_PASSWORD"
             supabase db dump --linked -f "backups/schema-${stamp}.sql"
             supabase db dump --linked --data-only --use-copy -f "backups/data-${stamp}.sql"
           fi
@@ -216,7 +250,7 @@ jobs:
 
       - name: Apply pending migrations
         run: |
-          supabase link --project-ref "$SUPABASE_PROJECT_ID"
+          supabase link --project-ref "$SUPABASE_PROJECT_ID" --password "$SUPABASE_DB_PASSWORD"
           supabase db push
           if [ -n "$SUPABASE_DB_URL" ]; then
             psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -c "notify pgrst, 'reload schema';"
