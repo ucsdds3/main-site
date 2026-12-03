@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 
 import { supabase } from "src/Utils/supabase";
-import { normalizeTeamsField } from "src/Sites/Members/Utils/functions";
 import { useAuthStore } from "src/Sites/Members/Hooks/useAuthStore";
+import { parseTeamMemberEmbed, teamRolesFromMemberships } from "src/Utils/teamMembership";
 
 import type { CurrentMember } from "../types";
 
@@ -23,7 +23,7 @@ export function useCurrentMember() {
 
       const { data, error } = await supabase
         .from("Members")
-        .select("id, email, full_name, teams, admin_level")
+        .select("id, email, full_name, admin_level, TeamMember(title, BoardTeams(team_key))")
         .eq("email", user.email)
         .limit(1)
         .maybeSingle();
@@ -40,7 +40,7 @@ export function useCurrentMember() {
         id: data.id,
         email: data.email,
         full_name: data.full_name,
-        teams: normalizeTeamsField(data.teams),
+        teamRoles: teamRolesFromMemberships(parseTeamMemberEmbed(data.TeamMember)),
         admin_level: data.admin_level,
       });
       setLoading(false);

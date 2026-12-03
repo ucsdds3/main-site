@@ -40,6 +40,7 @@ const Links = ({ menuOpen }: { menuOpen: boolean }) => {
             Dashboard: "/admin",
             Insights: "/admin/insights",
             Fundraising: "/admin/fundraising",
+            Applications: "/admin/applications",
           }}
         />
       )}

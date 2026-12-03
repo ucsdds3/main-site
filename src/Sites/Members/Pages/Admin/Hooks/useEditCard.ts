@@ -90,6 +90,54 @@ interface UseEditCardProps<T> {
   reloadRef?: RefObject<{ reload: () => void; clearSelection: () => void } | null>;
 }
 
+async function syncMemberTeams(memberId: unknown, teamsMap: Record<string, string>) {
+  const desired = Object.entries(teamsMap)
+    .map(([team_key, title]) => ({
+      team_key: labelToTeamKey(team_key),
+      title: title.trim(),
+    }))
+    .filter(r => r.team_key && r.title);
+
+  const { data: catalog, error: catalogError } = await supabase
+    .from("BoardTeams")
+    .select("id, team_key")
+    .or("deleted.is.null,deleted.eq.false");
+  if (catalogError) throw catalogError;
+
+  const keyToId = new Map<string, number>();
+  for (const row of catalog ?? []) {
+    if (row.team_key != null && row.id != null) keyToId.set(row.team_key, row.id);
+  }
+
+  const rows: { member_id: unknown; team_id: number; title: string }[] = [];
+  for (const entry of desired) {
+    const teamId = keyToId.get(entry.team_key);
+    if (teamId == null) {
+      throw new Error(`Unknown board team "${entry.team_key}". Add it under BoardTeams first.`);
+    }
+    rows.push({ member_id: memberId, team_id: teamId, title: entry.title });
+  }
+
+  const keptIds = rows.map(r => r.team_id);
+
+  if (keptIds.length > 0) {
+    const { error: delError } = await supabase
+      .from("TeamMember")
+      .delete()
+      .eq("member_id", memberId)
+      .not("team_id", "in", `(${keptIds.join(",")})`);
+    if (delError) throw delError;
+
+    const { error: upsertError } = await supabase
+      .from("TeamMember")
+      .upsert(rows, { onConflict: "member_id,team_id" });
+    if (upsertError) throw upsertError;
+  } else {
+    const { error: delError } = await supabase.from("TeamMember").delete().eq("member_id", memberId);
+    if (delError) throw delError;
+  }
+}
+
 export default function useEditCard<T extends Record<string, unknown>>({
   tableName,
   columns,
@@ -111,6 +159,25 @@ export default function useEditCard<T extends Record<string, unknown>>({
         const statusRaw = (rowData as Record<string, unknown>).workflow_status;
         const status: EventWorkflowStatus = isEventWorkflowStatus(statusRaw) ? statusRaw : "none";
         (rowData as Record<string, unknown>).workflow_status = status;
+        if (tableName === "Members" && selectedRow.id != null) {
+          const { data: mtRows } = await supabase
+            .from("TeamMember")
+            .select("title, BoardTeams!inner(team_key)")
+            .eq("member_id", selectedRow.id);
+          if (mtRows) {
+            const teams: Record<string, string> = {};
+            for (const row of mtRows) {
+              const bt = row.BoardTeams as
+                | { team_key: string }
+                | { team_key: string }[]
+                | null;
+              const key = Array.isArray(bt) ? bt[0]?.team_key : bt?.team_key;
+              const title = typeof row.title === "string" ? row.title.trim() : "";
+              if (key && title) teams[key] = title;
+            }
+            (rowData as Record<string, unknown>).teams = teams;
+          }
+        }
         setFormData(rowData);
         setSavedWorkflowStatus(status);
         setIsNew(false);
@@ -309,18 +376,20 @@ export default function useEditCard<T extends Record<string, unknown>>({
       }
 
       const dataToSave = { ...finalFormData };
+
+      // Virtual TeamMember field — capture before join columns are stripped from Members patch.
+      let pendingMemberTeams: Record<string, string> | null = null;
+      if (tableName === "Members") {
+        pendingMemberTeams = normalizeTeamsField((finalFormData as Record<string, unknown>).teams);
+        delete (dataToSave as Record<string, unknown>).teams;
+      }
+
       // Status changes go through Confirm (emails); never patch via Save/Update.
       const fieldsToExclude = ["id", "created_at", "updated_at", "qr_code", "workflow_status"];
       columns.forEach(col => {
         if (col.join) fieldsToExclude.push(col.key as string);
       });
       fieldsToExclude.forEach(field => delete dataToSave[field as keyof T]);
-
-      if (Object.prototype.hasOwnProperty.call(dataToSave, "teams")) {
-        const normalized = normalizeTeamsField((dataToSave as Record<string, unknown>).teams);
-        (dataToSave as Record<string, unknown>).teams =
-          Object.keys(normalized).length > 0 ? normalized : null;
-      }
 
       if (tableName === "BoardTeams") {
         const label = String((dataToSave as Record<string, unknown>).label ?? "").trim();
@@ -363,6 +432,9 @@ export default function useEditCard<T extends Record<string, unknown>>({
           .select("id")
           .single();
         if (error) throw error;
+        if (tableName === "Members" && pendingMemberTeams != null && inserted?.id != null) {
+          await syncMemberTeams(inserted.id, pendingMemberTeams);
+        }
 
         if (tableName === "Events" && pendingWorkflowStatus !== "none" && inserted?.id) {
           const { emailed } = await invokeConfirmEventStatus(inserted.id, pendingWorkflowStatus);
@@ -375,6 +447,9 @@ export default function useEditCard<T extends Record<string, unknown>>({
       } else {
         const { error } = await supabase.from(tableName).update(dataToSave).eq("id", formData.id);
         if (error) throw error;
+        if (tableName === "Members" && pendingMemberTeams != null && formData.id != null) {
+          await syncMemberTeams(formData.id, pendingMemberTeams);
+        }
         toast.success("Row updated successfully");
       }
 

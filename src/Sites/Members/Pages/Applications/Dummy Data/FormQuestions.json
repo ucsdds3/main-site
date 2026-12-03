@@ -1,0 +1,62 @@
+[
+  {
+    "id": 1,
+    "created_at": "2026-11-10T18:12:00+00:00",
+    "type": "short_text",
+    "prompt": "Preferred name",
+    "help_text": null,
+    "options": null,
+    "max_length": 80,
+    "created_by": 1
+  },
+  {
+    "id": 2,
+    "created_at": "2026-11-10T18:12:00+00:00",
+    "type": "long_text",
+    "prompt": "Why do you want to join Software?",
+    "help_text": "A short paragraph is enough.",
+    "options": null,
+    "max_length": 1000,
+    "created_by": 1
+  },
+  {
+    "id": 3,
+    "created_at": "2026-11-10T18:13:00+00:00",
+    "type": "multi_select",
+    "prompt": "Which tools have you used?",
+    "help_text": null,
+    "options": ["Python", "SQL", "React", "None yet"],
+    "max_length": null,
+    "created_by": 1
+  },
+  {
+    "id": 4,
+    "created_at": "2026-11-10T18:13:00+00:00",
+    "type": "single_select",
+    "prompt": "Which project track interests you most?",
+    "help_text": null,
+    "options": ["Web", "Data", "Infrastructure"],
+    "max_length": null,
+    "created_by": 1
+  },
+  {
+    "id": 5,
+    "created_at": "2026-11-10T18:14:00+00:00",
+    "type": "url",
+    "prompt": "Portfolio or GitHub",
+    "help_text": "Optional.",
+    "options": null,
+    "max_length": null,
+    "created_by": 1
+  },
+  {
+    "id": 6,
+    "created_at": "2026-11-10T18:14:00+00:00",
+    "type": "yes_no",
+    "prompt": "Can you make a weekly meeting?",
+    "help_text": null,
+    "options": null,
+    "max_length": null,
+    "created_by": 1
+  }
+]

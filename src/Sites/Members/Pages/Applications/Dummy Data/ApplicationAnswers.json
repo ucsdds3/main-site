@@ -1,0 +1,86 @@
+[
+  {
+    "submission_id": 1,
+    "question_id": 1,
+    "answer": "Priya",
+    "updated_at": "2026-11-20T19:12:00+00:00"
+  },
+  {
+    "submission_id": 1,
+    "question_id": 2,
+    "answer": "I already help on the site and want to own a feature this quarter.",
+    "updated_at": "2026-11-20T19:18:00+00:00"
+  },
+  {
+    "submission_id": 1,
+    "question_id": 3,
+    "answer": ["Python", "React"],
+    "updated_at": "2026-11-20T19:24:00+00:00"
+  },
+  {
+    "submission_id": 2,
+    "question_id": 1,
+    "answer": "Mina",
+    "updated_at": "2026-11-22T03:16:00+00:00"
+  },
+  {
+    "submission_id": 2,
+    "question_id": 2,
+    "answer": "I want to learn how a student org ships a real website, starting with small bugs.",
+    "updated_at": "2026-11-22T03:28:00+00:00"
+  },
+  {
+    "submission_id": 2,
+    "question_id": 3,
+    "answer": ["Python", "SQL"],
+    "updated_at": "2026-11-22T03:31:00+00:00"
+  },
+  {
+    "submission_id": 2,
+    "question_id": 4,
+    "answer": "Web",
+    "updated_at": "2026-11-22T03:33:00+00:00"
+  },
+  {
+    "submission_id": 2,
+    "question_id": 6,
+    "answer": "Yes",
+    "updated_at": "2026-11-22T03:41:00+00:00"
+  },
+  {
+    "submission_id": 3,
+    "question_id": 1,
+    "answer": "Luis",
+    "updated_at": "2026-11-25T04:04:00+00:00"
+  },
+  {
+    "submission_id": 3,
+    "question_id": 2,
+    "answer": "Most of my coursework is SQL and Python, and I want to apply that to a product people actually use.",
+    "updated_at": "2026-11-25T04:11:00+00:00"
+  },
+  {
+    "submission_id": 3,
+    "question_id": 3,
+    "answer": ["SQL", "React"],
+    "updated_at": "2026-11-25T04:13:00+00:00"
+  },
+  {
+    "submission_id": 3,
+    "question_id": 4,
+    "answer": "Data",
+    "updated_at": "2026-11-25T04:14:00+00:00"
+  },
+  {
+    "submission_id": 3,
+    "question_id": 5,
+    "answer": "https://github.com/luismendez",
+    "updated_at": "2026-11-25T04:16:00+00:00"
+  },
+  {
+    "submission_id": 3,
+    "question_id": 6,
+    "answer": "No",
+    "updated_at": "2026-11-25T04:20:00+00:00"
+  }
+]
