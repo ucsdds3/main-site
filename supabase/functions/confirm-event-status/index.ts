@@ -1,4 +1,4 @@
-// confirm-event-status — Executive-only status confirm + optional Resend email
+// confirm-event-status — Board/Executive status confirm + optional Resend email
 //
 // Deploy from main-site/:
 //   supabase functions deploy confirm-event-status
@@ -155,8 +155,9 @@ Deno.serve(async req => {
     }
 
     const member = memberRows?.[0];
-    if (!member || member.deleted === true || member.admin_level !== "Executive") {
-      return json({ error: "Executive access required" }, 403);
+    const allowedLevels = ["Board", "Executive"];
+    if (!member || member.deleted === true || !allowedLevels.includes(member.admin_level)) {
+      return json({ error: "Board or Executive access required" }, 403);
     }
 
     const body = await req.json();
