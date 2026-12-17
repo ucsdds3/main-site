@@ -530,7 +530,7 @@ export default function EditCard<T extends Record<string, unknown>>({
                 rows={4}
                 value={String(value ?? "")}
                 setValue={v => handleChange(col.key, v, col.type)}
-                placeholder="Internal ops notes (Executive only)"
+                placeholder="Internal ops notes (Board and Executive only)"
                 disabled={!canModify}
                 className="w-full min-w-0"
               />

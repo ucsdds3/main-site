@@ -154,7 +154,7 @@ Visitor
         ├─ /sprints                     → Board or Executive (strict route + RLS)
         │     └─ Create / close sprint  → Executive only
         └─ /admin*                      → Board or Executive (see caveats)
-              └─ Event status / notes   → Executive only (UI + Edge Function)
+              └─ Event edit / status / notes → Board or Executive (UI + RLS + Edge Function)
 ```
 
 `Members.admin_level` is `"Member" | "Board" | "Executive"` (or `null` if the column is unset / no row). “Admin” in conversation usually means **Board + Executive**. There is no separate `admin` string.
@@ -228,10 +228,11 @@ Intent lives in `Pages/Admin/Data/tables.json`. Writes that matter for event **s
 | View Events / Members / Items / Attendance tables | — | View | View |
 | Create Events | No | Yes | Yes |
 | Create Items | No | No | Yes |
-| Edit Events, Items, Members | No | No | Yes |
+| Edit Events | No | Yes | Yes |
+| Edit Items, Members | No | No | Yes |
 | Create Members or edit Attendance | No | No | No (`canAdd`/`canEdit` empty) |
-| See / edit `workflow_status`, `internal_notes` | No | Hidden (`execOnly`) | Yes |
-| **Confirm status** (publish / email officers) | No | No (no fields) | Yes — Edge Function requires Executive |
+| See / edit `workflow_status`, `internal_notes` | No | Yes | Yes |
+| **Confirm status** (publish / email officers) | No | Yes | Yes — Edge Function requires Board or Executive |
 | Change someone else’s `admin_level` | No | No | Yes (Members table edit) |
 
 Board can open Events in admin but cannot confirm status or see ops notes. Executive Save still **cannot** patch `workflow_status`; only **Confirm status** can.
@@ -453,7 +454,7 @@ Most tables do **not** have policies checked in here. The UI is a presentation l
 
 **Items** is locked down by `20261115000000_lock_down_items.sql` and `20261115000100_items_shop_columns.sql`: only Board/Exec read the table; only Executives insert/update (`is_executive()`); no delete policy (admin soft-deletes via `deleted`); signed-out visitors have no grants on it. Everyone else reads live items through the `ShopItems` view (no dollar `price`). Tests: `supabase/tests/items.sql`.
 
-Known gap (documented in `docs/EVENT_WORKFLOW_ARCHITECTURE.md`): `internal_notes` is only hidden in the UI. Anyone who can `select *` on `Events` under current RLS could read notes. Status **writes** are enforced in the Edge Function. Do not treat UI `execOnly` as server security.
+Events `select`/`insert`/`update`/`delete` RLS is Board + Executive (`is_board_or_exec()`), so `internal_notes` is visible to Board by design (it holds the event planning doc link). Status **writes** are enforced in the Edge Function (Board or Executive). The `execOnly` column flag is UI-only and currently unused.
 
 **Points shop** tables have RLS and select-only grants (`20261201120000_shop_tables.sql`); all writes go through the SECURITY DEFINER shop RPCs. See **Points shop tables** above.
 

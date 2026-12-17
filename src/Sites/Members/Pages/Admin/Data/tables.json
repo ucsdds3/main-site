@@ -15,19 +15,17 @@
       "workflow_status": {
         "type": "text",
         "optional": true,
-        "label": "Status",
-        "execOnly": true
+        "label": "Status"
       },
       "internal_notes": {
         "type": "text",
         "optional": true,
-        "label": "Internal notes",
-        "execOnly": true
+        "label": "Internal notes"
       }
     },
     "permissions": {
       "canAdd": ["Board", "Executive"],
-      "canEdit": ["Executive"],
+      "canEdit": ["Board", "Executive"],
       "canView": ["Board", "Executive"]
     }
   },
