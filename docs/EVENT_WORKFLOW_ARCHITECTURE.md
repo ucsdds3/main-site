@@ -16,9 +16,9 @@ Before this feature:
 
 We needed:
 
-1. An **ops status** pipeline owned by Executives.
+1. An **ops status** pipeline owned by Board and Executives.
 2. **Confirm + notify** so changing a waiting status emails the right officer.
-3. **Internal notes** for Exec-only context.
+3. **Internal notes** for Board/Exec context (e.g. the event planning doc link).
 4. **Publish gate**: public `/events` only shows events marked **Complete**.
 
 ---
@@ -42,7 +42,7 @@ We needed:
 ┌─────────────────────────────────────────────────────────────────────────┐
 │                        Members portal (main-site)                         │
 │                                                                           │
-│  Executive /admin                  Anyone (auth) /events or public list   │
+│  Board / Exec /admin             Anyone (auth) /events or public list   │
 │  ┌─────────────────────┐           ┌──────────────────────────────────┐ │
 │  │ DataTable + EditCard│           │ Shared EventPage / useEvents     │ │
 │  │ Status, Notes       │           │ .in(waiting_marketing, complete) │ │
@@ -56,7 +56,7 @@ We needed:
 ┌─────────────────────────────┐                        │
 │ Supabase Edge Function      │                        │
 │ confirm-event-status        │                        │
-│  1. Verify JWT + Executive  │                        │
+│  1. Verify JWT + Board/Exec │                        │
 │  2. If waiting_*: Resend    │                        │
 │  3. UPDATE workflow_status  │                        │
 └──────────┬──────────────────┘                        │
@@ -86,7 +86,7 @@ We needed:
 |--------|------|------|
 | …existing fields… | | name, times, password, tags, etc. |
 | `workflow_status` | `text NOT NULL DEFAULT 'none'` | Ops + publish gate |
-| `internal_notes` | `text NULL` | Exec ops notes |
+| `internal_notes` | `text NULL` | Board/Exec ops notes (planning doc link) |
 
 Allowed `workflow_status` values (DB check constraint):
 
@@ -106,10 +106,9 @@ SQL: [`sql/events_workflow_status.sql`](../sql/events_workflow_status.sql).
 
 Location: `src/Sites/Members/Pages/Admin/`.
 
-- Column schema: `Data/tables.json` — `workflow_status` and `internal_notes` marked `execOnly: true`.
-- `Admin.tsx` filters `execOnly` columns unless `adminLevel === "Executive"`.
-- **Board** can open `/admin` and see Events, but not Status/Notes columns or fields.
-- **Executive** sees both as table columns and in the Edit panel.
+- Column schema: `Data/tables.json`. `Admin.tsx` still supports an `execOnly` column flag, but no column uses it now.
+- **Board** and **Executive** both see Status/Notes columns and fields, can Create/Edit Events, and can Confirm status.
+- Events RLS (`20261202225044_events_board_can_insert`, `20261217010000_events_board_can_manage`) allows select/insert/update/delete for `is_board_or_exec()`.
 
 Two write paths in the Edit panel:
 
@@ -139,7 +138,7 @@ Source: [`supabase/functions/confirm-event-status/index.ts`](../supabase/functio
 **Pipeline:**
 
 1. **Auth** — Resolve user from JWT (`anon` client + `Authorization` header).
-2. **Authorize** — Service-role lookup on `Members` where email matches; require `admin_level === "Executive"` and not deleted.
+2. **Authorize** — Service-role lookup on `Members` where email matches; require `admin_level` of `Board` or `Executive` and not deleted.
 3. **Validate** — Event exists, not soft-deleted; status in allow-list.
 4. **Notify (conditional)** — If status is `waiting_*`, send Resend email to fixed recipient **before** DB write (so a mail failure does not leave a “waiting” row that never notified).
 5. **Persist** — `UPDATE Events SET workflow_status = …` via service role.
@@ -241,12 +240,12 @@ Supabase Auth user
 Members.admin_level ∈ { Member, Board, Executive }
     │
     ├── Member  → no /admin nav (typical)
-    ├── Board   → /admin UI; Events view; no Status/Notes columns; no Confirm
-    └── Executive → Status/Notes UI; Confirm invokes Edge Function
-                         └── Function re-checks Executive server-side
+    ├── Board   → /admin UI; Events create/edit/delete; Status/Notes; Confirm
+    └── Executive → same as Board for Events (plus Members/Items/etc.)
+                         └── Function re-checks Board/Executive server-side
 ```
 
-**Important:** UI `execOnly` is a **presentation** control. Status writes that matter are enforced in the Edge Function. Notes currently use the same client update path as other event fields; true column secrecy would need RLS/grants or a separate table (documented as a known follow-up).
+**Important:** Status writes that matter are enforced in the Edge Function. Notes use the same client update path as other event fields and are readable by Board and Executive under RLS.
 
 ---
 
@@ -256,10 +255,10 @@ Members.admin_level ∈ { Member, Board, Executive }
 |----------|----------|
 | Confirm Waiting_* but Resend fails | Function returns error; **status not updated** (email-before-write) |
 | Confirm Complete/None | No Resend call; DB update only |
-| Non-Executive calls function | `403 Executive access required` |
+| Member-level user calls function | `403 Board or Executive access required` |
 | Public query before SQL migration | Filter on missing column fails — migrate first |
 | Resend test domain | `403` when mailing anyone other than account owner — verify club domain |
-| Board opens admin | Works, but Status/Notes hidden |
+| Board opens admin | Full Events access incl. Status/Notes + Confirm |
 
 **Invariant:** An event is publicly listable iff `deleted = false` **and** `workflow_status` in (`waiting_marketing`, `complete`).
 
@@ -281,7 +280,7 @@ Members.admin_level ∈ { Member, Board, Executive }
 
 | Concern | Path |
 |---------|------|
-| Column schema + execOnly | `Pages/Admin/Data/tables.json` |
+| Column schema | `Pages/Admin/Data/tables.json` |
 | Status constants / labels | `Pages/Admin/Utils/eventWorkflow.ts` |
 | Confirm + Save split | `Pages/Admin/Hooks/useEditCard.ts` |
 | Status UI + Confirm button | `Pages/Admin/Components/EditCard.tsx` |

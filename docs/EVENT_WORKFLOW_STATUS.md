@@ -1,6 +1,6 @@
 # Event workflow status + internal notes
 
-Executive-only ops fields on the members admin Events dashboard, plus public visibility gated on **Waiting for marketing** (and **Complete**).
+Board/Executive ops fields on the members admin Events dashboard, plus public visibility gated on **Waiting for marketing** (and **Complete**).
 
 **System design (read this for PRs / onboarding):** [`EVENT_WORKFLOW_ARCHITECTURE.md`](./EVENT_WORKFLOW_ARCHITECTURE.md)
 
@@ -9,7 +9,7 @@ Executive-only ops fields on the members admin Events dashboard, plus public vis
 | Layer | Change |
 |-------|--------|
 | DB | `Events.workflow_status`, `Events.internal_notes` |
-| Admin UI | Status + Internal notes columns (Executive only); Confirm status button |
+| Admin UI | Status + Internal notes columns (Board and Executive); Confirm status button |
 | Public `/events` | Rows with `workflow_status` in `waiting_marketing` \| `complete` |
 | Edge Function | `confirm-event-status` updates status and emails VPI/VPF/Marketing via Resend |
 
@@ -94,7 +94,7 @@ Function source: [`supabase/functions/confirm-event-status/index.ts`](../supabas
 
 Already wired in this repo:
 
-- Admin table/edit: Status + Internal notes (`execOnly`)
+- Admin table/edit: Status + Internal notes (Board and Executive)
 - Confirm → `supabase.functions.invoke("confirm-event-status", …)`
 - Public list filter: `.in("workflow_status", ["waiting_marketing", "complete"])`
 
@@ -105,7 +105,7 @@ Deploy/publish the main-site as usual after SQL + function are live.
 ## Test checklist
 
 1. As Executive: open `/admin` → Events → see Status / Internal notes columns
-2. As Board: those columns hidden
+2. As Board: same columns visible; can edit an event, add the planning doc link to Internal notes, and Confirm status
 3. Edit event → change status to Waiting for finance → Confirm → VPF receives email; status updates
 4. Set Waiting for marketing → Confirm → Marketing emailed; event appears on public `/events`
 5. Set Complete → Confirm → stays public (ops finished); Set None → disappears from public `/events`
@@ -115,4 +115,4 @@ Deploy/publish the main-site as usual after SQL + function are live.
 
 ## Security note
 
-UI hides Status/Notes from Board. Notes are still on the `Events` row; anyone who can `select *` under current RLS could read them via the API. Tighten with column grants or a separate table if that becomes a requirement.
+Board and Executive can read and write Status/Notes (RLS: `is_board_or_exec()`). Plain Members cannot select `Events`. Tighten with column grants or a separate table if Board should not see notes.
