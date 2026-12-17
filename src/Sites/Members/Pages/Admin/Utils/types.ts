@@ -22,7 +22,7 @@ export interface ColumnDefinition<T = any> {
   locked?: boolean;
   optional?: boolean;
   hide?: boolean;
-  /** When true, column is shown only to Executive adminLevel. */
+  /** When true, column is shown only to Executive adminLevel (no column uses this today). */
   execOnly?: boolean;
   join?: string;
   label?: string;
